@@ -1,6 +1,6 @@
 # Gujarati TTS Training
 
-This repository contains code for training a Text-to-Speech (TTS) model for the Gujarati language using the [optispeech](https://github.com/thewh1teagle/optispeech) framework.
+This repository contains code for training a Text-to-Speech (TTS) model for the Gujarati language using the [optispeech](httpshttps://github.com/thewh1teagle/optispeech) framework.
 
 ## Dataset
 
@@ -30,11 +30,11 @@ train/
 │       ├── train.txt
 │       ├── val.txt 
 │       └── wavs/
-├── notebooks/
-│   ├── prepare.ipynb          # Dataset preparation 
-│   ├── train.ipynb            # Training script
-│   └── export.ipynb           # Model export and testing
 └── scripts/
+    ├── setup.py               # Environment setup script
+    ├── prepare_data.py        # Dataset preparation script
+    ├── train.py               # Training script
+    ├── export.py              # Model export and testing
     └── process_dataset.py     # Data preprocessing
 ```
 
@@ -44,23 +44,101 @@ Pre-trained checkpoints and ONNX models are available in the [GitHub releases](h
 - `last.ckpt.7z`: Training checkpoint
 - `last.onnx`: Exported ONNX model
 
-## Setup
+## Workflow
 
-1. Install system dependencies:
+The workflow is now based on Python scripts located in the `scripts/` directory.
+
+### 1. Initial Setup
+
+First, run the `setup.py` script to set up the environment. This will clone the `optispeech` repository and install all necessary system and Python dependencies using `uv`.
+
 ```bash
-apt update && apt install tmux nano clang p7zip-full p7zip-rar aria2 gh -y
-gh auth login
+python3 scripts/setup.py
+```
+**Note:** This script requires `sudo` privileges for installing system packages and will prompt for a password. It only needs to be run once.
+
+After setup, all subsequent scripts must be run from within the newly created `optispeech` directory.
+
+```bash
+cd optispeech
 ```
 
-## Reproducing Checkpoint
-1. Process dataset:
+### 2. Process Raw Dataset
+
+You can process any dataset from the Hugging Face Hub that contains audio and text columns. The `process_datasets.py` script will format it into the LJSpeech-like structure required by `optispeech`.
+
+Example using the `facebook/voxpopuli` dataset (Estonian):
 ```bash
-python process_datasets.py --hours 5  # Loads from parquet and formats to LJSpeech format (Can go upto 40 hours)
+python3 ../scripts/process_datasets.py \
+    --dataset_name "facebook/voxpopuli" \
+    --audio_column "audio" \
+    --text_column "normalized_text" \
+    --split "train" \
+    --hours 1 \
+    --output_dir "data/voxpopuli_et"
 ```
-2. Run notebooks in sequence:
-- **prepare.ipynb**: Prepares dataset splits, generates stats
-- **train.ipynb**: Trains model with provided configs
-- **export.ipynb**: Exports to ONNX and tests inference
+
+Use the `--help` flag to see all available options:
+```bash
+python3 ../scripts/process_datasets.py --help
+```
+
+### 3. Prepare Data for Training
+
+Next, prepare the processed dataset for training. This involves splitting the data, preprocessing it, and generating statistics.
+
+```bash
+python3 ../scripts/prepare_data.py
+```
+You can customize the paths and other parameters using command-line arguments. Run `python3 ../scripts/prepare_data.py --help` for more information.
+
+### 4. Train the Model
+
+You can either train a model from scratch or fine-tune from a pre-trained model. The `train.py` script provides several options for this.
+
+First, if you want to use the pre-trained data and checkpoints from a GitHub release, download them. You can specify the release with the `--release-tag` argument.
+
+```bash
+python3 ../scripts/train.py download --release-tag v0.1.0
+python3 ../scripts/train.py fix_paths
+```
+
+To start training (e.g., single GPU):
+```bash
+python3 ../scripts/train.py train --mode single-gpu
+```
+For more options, including multi-GPU training and resuming from a checkpoint, use `--help`:
+```bash
+python3 ../scripts/train.py train --help
+```
+
+### 5. Checkpointing
+
+#### Finding Checkpoints
+The training script will save checkpoints in the log directory (e.g., `data/guj_dataset/logs`). You can use the `find_checkpoints` command to easily locate them:
+```bash
+python3 ../scripts/train.py find_checkpoints --log_dir data/guj_dataset/logs
+```
+
+#### Uploading Checkpoints
+You can upload a checkpoint to a GitHub release using the `upload` command.
+```bash
+python3 ../scripts/train.py upload <path_to_checkpoint.ckpt> --release-tag v0.1.0
+```
+
+### 6. Export and Run Inference
+
+Once you have a trained checkpoint, you can export it to the ONNX format and run inference.
+
+Export the model:
+```bash
+python3 ../scripts/export.py export <path_to_checkpoint.ckpt> model.onnx
+```
+
+Run inference:
+```bash
+python3 ../scripts/export.py infer model.onnx "કેમ છો?" --output_dir .
+```
 
 ## Training Performance
 
