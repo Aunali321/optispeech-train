@@ -1,7 +1,19 @@
 [project]
-name = "guj-train"
+name = "optispeech-train"
 version = "0.1.0"
-description = "Add your description here"
+description = "Training pipeline for Gujarati TTS using the optispeech framework"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "datasets",
+    "soundfile",
+    "pandas",
+    "piper-phonemize==1.1.0",
+    "ospeech>=1.4.0",
+]
+
+[project.scripts]
+process-dataset = "scripts.process_dataset:main"
+prepare = "scripts.prepare:main"
+train = "scripts.train:main"
+export-model = "scripts.export_model:main"
